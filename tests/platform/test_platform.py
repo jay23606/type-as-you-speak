@@ -109,11 +109,26 @@ def test_toggle_command_prefers_path_lookup(monkeypatch):
 
 
 @POSIX_ONLY
-def test_toggle_command_falls_back_to_install_default(monkeypatch):
+def test_toggle_command_falls_back_to_install_default(monkeypatch, tmp_path):
     monkeypatch.delenv("TAYS", raising=False)
     monkeypatch.setattr(cli.shutil, "which", lambda name: None)
-    monkeypatch.setenv("HOME", "/home/tester")
-    assert cli._toggle_command() == "/home/tester/.local/bin/tays toggle"
+    launcher = tmp_path / ".local" / "bin" / "tays"
+    launcher.parent.mkdir(parents=True)
+    launcher.write_text("#!/bin/sh\n")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert cli._toggle_command() == f"{launcher} toggle"
+
+
+def test_toggle_command_uses_interpreter_when_no_launcher_installed(
+    monkeypatch, tmp_path
+):
+    monkeypatch.delenv("TAYS", raising=False)
+    monkeypatch.setattr(cli.shutil, "which", lambda name: None)
+    monkeypatch.setenv("HOME", str(tmp_path))  # no ~/.local/bin/tays here
+    monkeypatch.setattr(cli.sys, "executable", "/opt/venv/bin/python")
+    assert (
+        cli._toggle_command() == "/opt/venv/bin/python -m type_as_you_speak toggle"
+    )
 
 
 def test_toggle_command_never_returns_retired_wrappers(monkeypatch, tmp_path):

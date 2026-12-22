@@ -7,8 +7,10 @@ apply the binding the GUI recorded (issue #241). Self-contained — no other
 cli module is needed."""
 
 import os
+import shlex
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 # ---- keybind helper -----------------------------------------------------------
@@ -36,13 +38,18 @@ def _detect_de() -> str:
 def _toggle_command() -> str:
     """The single command to bind to a key. `tays toggle` is self-sufficient
     — it restores a stripped environment itself — so bind the CLI directly.
-    Lookup order: explicit TAYS override, PATH, the install.sh default."""
-    exe = (
-        os.environ.get("TAYS")
-        or shutil.which("tays")
-        or os.path.expanduser("~/.local/bin/tays")
-    )
-    return f"{exe} toggle"
+    Lookup order: explicit TAYS override, PATH, the install.sh default when
+    that launcher exists, otherwise the running interpreter's module entry
+    point (the contributor route has no installed launcher, issue #489)."""
+    if os.environ.get("TAYS"):
+        return f"{os.environ['TAYS']} toggle"
+    found = shutil.which("tays")
+    if found:
+        return f"{found} toggle"
+    launcher = os.path.expanduser("~/.local/bin/tays")
+    if os.path.isfile(launcher):
+        return f"{launcher} toggle"
+    return f"{shlex.quote(sys.executable)} -m type_as_you_speak toggle"
 
 
 _KEYBIND_STEPS = {
